@@ -65,22 +65,51 @@ export default function ClipCard({
 
   return (
     <article className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60">
-      {clip.blob_url ? (
-        <video
-          src={clip.blob_url}
-          poster={clip.thumb_url ?? undefined}
-          controls
-          playsInline
-          preload="metadata"
-          className="mx-auto block max-h-[60vh] w-auto max-w-full bg-black object-contain"
-        />
-      ) : (
-        <div className="flex aspect-[9/16] items-center justify-center bg-black text-sm text-zinc-500">
-          Video unavailable
-        </div>
-      )}
+      <div className="relative">
+        {clip.thumb_url ? (
+          <img
+            src={clip.thumb_url}
+            alt={`Preview for ${clip.streamer_name}`}
+            loading="lazy"
+            className="aspect-[9/16] w-full bg-black object-cover"
+          />
+        ) : (
+          <div className="flex aspect-[9/16] items-center justify-center bg-black text-sm text-zinc-500">
+            Preview unavailable
+          </div>
+        )}
+
+        {readOnly ? null : (
+          <div className="absolute inset-x-0 bottom-0 flex gap-2 bg-gradient-to-t from-black/95 via-black/60 to-transparent p-3">
+            <button
+              type="button"
+              onClick={() => submit("approved")}
+              disabled={pending !== null}
+              className="flex-1 rounded-lg bg-yellow-400 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {pending === "approved" ? "Approving…" : "Approve"}
+            </button>
+            <button
+              type="button"
+              onClick={() => submit("rejected")}
+              disabled={pending !== null}
+              className="flex-1 rounded-lg border border-zinc-600 bg-zinc-950/90 px-3 py-2 text-xs font-semibold text-zinc-100 transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {pending === "rejected" ? "Rejecting…" : "Reject"}
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="space-y-3 p-3 sm:p-4">
+        {error ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-red-900 bg-red-950/60 px-3 py-2 text-sm text-red-200"
+          >
+            {error}
+          </p>
+        ) : null}
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <h2 className="text-base font-semibold">{clip.streamer_name}</h2>
@@ -101,6 +130,19 @@ export default function ClipCard({
             >
               Original clip
             </a>
+            {clip.blob_url ? (
+              <>
+                {" · "}
+                <a
+                  href={clip.blob_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-zinc-300 underline decoration-zinc-700 underline-offset-4 transition hover:text-white"
+                >
+                  Watch video
+                </a>
+              </>
+            ) : null}
           </p>
         </div>
 
@@ -161,15 +203,6 @@ export default function ClipCard({
             disabled={readOnly || pending !== null}
           />
         </div>
-
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-red-900 bg-red-950/60 px-3 py-2 text-sm text-red-200"
-          >
-            {error}
-          </p>
-        ) : null}
 
         <UploadCompliance channelName={channelName} />
 
