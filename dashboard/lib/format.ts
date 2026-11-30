@@ -30,3 +30,22 @@ export function formatAge(value: string | null): string {
 export function formatCount(value: number | null): string {
   return value == null ? "—" : value.toLocaleString("en-US");
 }
+
+export function formatSchedule(value: string | null): string {
+  if (!value) {
+    return "—";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Brussels",
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+}

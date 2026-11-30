@@ -1,28 +1,10 @@
 import Header from "@/components/header";
+import ScheduledRow from "@/components/scheduled-row";
 import { getSessionRole } from "@/lib/auth";
 import { getPublishingPlan } from "@/lib/publishing";
-import { formatCount } from "@/lib/format";
+import { formatCount, formatSchedule } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
-
-function when(value: string | null): string {
-  if (!value) {
-    return "—";
-  }
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
-    return "—";
-  }
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Brussels",
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(date);
-}
 
 function clipTitle(clip: { yt_title: string | null; clip_title: string | null; id: string }): string {
   return clip.yt_title ?? clip.clip_title ?? clip.id;
@@ -57,7 +39,7 @@ export default async function PostPage() {
         </span>{" "}
         uploaded today · one clip every 10 minutes · next upload{" "}
         <span className="text-zinc-200">
-          {when(plan.counts.nextUploadAt)}
+          {formatSchedule(plan.counts.nextUploadAt)}
         </span>
         . All clips are public.
       </section>
@@ -74,34 +56,12 @@ export default async function PostPage() {
         ) : (
           <div className="overflow-hidden rounded-2xl border border-zinc-800">
             {plan.approved.map((clip, index) => (
-              <div
+              <ScheduledRow
                 key={clip.id}
-                className="flex items-center justify-between gap-4 border-b border-zinc-800/80 bg-zinc-900/40 px-4 py-3 last:border-b-0"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
-                    {clip.streamer_name} · {clipTitle(clip)}
-                  </p>
-                  <p className="mt-0.5 truncate text-xs text-zinc-500">
-                    {clip.clip_title ?? clip.id}
-                    {clip.reddit_score != null
-                      ? ` · Reddit ${formatCount(clip.reddit_score)}`
-                      : ""}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="text-xs font-medium text-zinc-200">
-                    {clip.after_cap
-                      ? "After daily cap"
-                      : when(clip.scheduled_at)}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-zinc-500">
-                    {clip.after_cap
-                      ? "waiting for the 24h window"
-                      : `slot ${index + 1}`}
-                  </p>
-                </div>
-              </div>
+                clip={clip}
+                index={index}
+                readOnly={readOnly}
+              />
             ))}
           </div>
         )}
@@ -134,7 +94,7 @@ export default async function PostPage() {
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-xs font-medium text-zinc-200">
-                    {when(clip.uploaded_at ?? clip.updated_at)}
+                    {formatSchedule(clip.uploaded_at ?? clip.updated_at)}
                   </p>
                   {clip.youtube_video_id ? (
                     <a
