@@ -116,15 +116,28 @@ def _error_text(error: HttpError) -> str:
     return str(content)
 
 
+UPLOAD_LIMIT_MARKERS = ("uploadLimitExceeded", "Video Uploads per day")
+
+
 def is_stop_error(error: HttpError) -> bool:
     """Return whether an error is a quota or upload-limit stop condition."""
     text = _error_text(error)
-    return "quotaExceeded" in text or "uploadLimitExceeded" in text
+    return (
+        "quotaExceeded" in text
+        or "uploadLimitExceeded" in text
+        or "Video Uploads per day" in text
+    )
 
 
 def is_upload_limit_error(error: HttpError) -> bool:
-    """Return whether YouTube rejected the channel's daily upload limit."""
-    return "uploadLimitExceeded" in _error_text(error)
+    """Return whether YouTube rejected an upload because of a daily upload limit.
+
+    Both the channel limit (``uploadLimitExceeded``) and the API project's
+    ``Video Uploads per day`` quota mean the same thing for the uploader: stop
+    without touching the approved clip and retry once the limit resets.
+    """
+    text = _error_text(error)
+    return any(marker in text for marker in UPLOAD_LIMIT_MARKERS)
 
 
 def upload_short(

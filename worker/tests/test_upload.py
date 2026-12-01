@@ -254,6 +254,55 @@ def test_upload_limit_stops_without_failing_clip(
     upload.run_upload()
 
 
+def test_video_uploads_per_day_quota_stops_without_failing_clip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The API per-day upload quota leaves the approved clip retryable."""
+    monkeypatch.setenv("UPLOAD_MODE", "api")
+    monkeypatch.setattr(upload, "load_config", config)
+    allow_upload(monkeypatch)
+    monkeypatch.setattr(
+        upload.db,
+        "get_youtube_connection",
+        lambda: {"refresh_token_enc": "encrypted", "scopes": ""},
+    )
+    monkeypatch.setattr(
+        upload.youtube, "get_client", lambda connection: object()
+    )
+    monkeypatch.setattr(
+        upload.db, "get_approved_for_upload", lambda limit, hours: [CLIP]
+    )
+    monkeypatch.setattr(
+        upload.blob, "download_file", lambda url, target: target
+    )
+    error = HttpError(
+        Response({"status": 429}),
+        (
+            b'{"error":{"errors":[{"reason":"rateLimitExceeded","message":'
+            b'"Quota exceeded for quota metric \'Video Uploads\' and limit '
+            b'\'Video Uploads per day\'"}]}}'
+        ),
+        uri="",
+    )
+    monkeypatch.setattr(
+        upload.youtube,
+        "upload_short",
+        lambda *args: (_ for _ in ()).throw(error),
+    )
+    monkeypatch.setattr(
+        upload.db,
+        "set_status",
+        lambda *args, **kwargs: pytest.fail("upload quota must not fail a clip"),
+    )
+    monkeypatch.setattr(
+        upload.db,
+        "mark_uploaded",
+        lambda *args, **kwargs: pytest.fail("upload quota must not mark uploaded"),
+    )
+
+    upload.run_upload()
+
+
 def test_upload_time_moderation_rejects_explicit_clip(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

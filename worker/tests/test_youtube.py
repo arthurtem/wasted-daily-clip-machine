@@ -5,6 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from googleapiclient.errors import HttpError
+from httplib2 import Response
+
 from clipmachine import youtube
 
 
@@ -99,3 +102,30 @@ def test_set_thumbnail_calls_thumbnails_set(tmp_path: Path) -> None:
     youtube.set_thumbnail(client, "vid", image)
 
     assert client.thumbnails().calls[0]["videoId"] == "vid"
+
+
+def test_video_uploads_per_day_quota_is_an_upload_limit() -> None:
+    """The API project's per-day upload quota is treated as an upload limit."""
+    error = HttpError(
+        Response({"status": 429}),
+        (
+            b'{"error":{"errors":[{"reason":"rateLimitExceeded","message":'
+            b'"Quota exceeded for quota metric \'Video Uploads\' and limit '
+            b'\'Video Uploads per day\'"}]}}'
+        ),
+        uri="",
+    )
+
+    assert youtube.is_upload_limit_error(error) is True
+    assert youtube.is_stop_error(error) is True
+
+
+def test_channel_upload_limit_is_an_upload_limit() -> None:
+    """uploadLimitExceeded is still recognised as an upload limit."""
+    error = HttpError(
+        Response({"status": 403}),
+        b'{"error":{"errors":[{"reason":"uploadLimitExceeded"}]}}',
+        uri="",
+    )
+
+    assert youtube.is_upload_limit_error(error) is True

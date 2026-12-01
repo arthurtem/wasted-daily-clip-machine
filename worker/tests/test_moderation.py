@@ -217,6 +217,46 @@ def test_screen_clip_borderline_when_thumbnail_cannot_be_replaced(
     assert result.blocked is False
 
 
+def test_detect_image_treats_empty_nms_as_clean(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """NudeNet's empty-box NMS crash means no detections, so the frame is clean."""
+    image = tmp_path / "frame.jpg"
+    image.write_bytes(b"frame")
+
+    class EmptyNmsDetector:
+        """Reproduce cv2.dnn.NMSBoxes failing on zero candidate boxes."""
+
+        def detect(self, path: str) -> list[dict[str, object]]:
+            raise ValueError(
+                "boolean index did not match indexed array along dimension 0; "
+                "dimension is 0 but corresponding boolean dimension is 1"
+            )
+
+    monkeypatch.setattr(moderation, "detector", lambda: EmptyNmsDetector())
+
+    assert moderation.detect_image(image) == []
+
+
+def test_detect_image_still_raises_on_other_errors(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Unrelated detector failures still block the clip."""
+    image = tmp_path / "frame.jpg"
+    image.write_bytes(b"frame")
+
+    class BrokenDetector:
+        """Raise an unrelated error."""
+
+        def detect(self, path: str) -> list[dict[str, object]]:
+            raise RuntimeError("onnx session crashed")
+
+    monkeypatch.setattr(moderation, "detector", lambda: BrokenDetector())
+
+    with pytest.raises(moderation.ModerationUnavailable):
+        moderation.detect_image(image)
+
+
 def test_risky_text_matches_sexual_terms() -> None:
     """Sexual wording in clip titles is caught before upload."""
     assert moderation.risky_text("pegging in gta 6 gone wild") == "pegging"

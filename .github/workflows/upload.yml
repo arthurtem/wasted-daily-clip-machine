@@ -13,6 +13,10 @@ on:
         required: false
         type: string
         default: "false"
+  schedule:
+    # Retry hourly so a temporary YouTube limit pause cannot stall the queue
+    # when no new clips are rendered to restart the upload chain.
+    - cron: "0 * * * *"
 
 permissions:
   contents: read

@@ -261,6 +261,9 @@ def detector() -> Any:
     return _detector
 
 
+_EMPTY_NMS_ERROR = "boolean index did not match indexed array"
+
+
 def detect_image(path: Path) -> list[dict[str, Any]]:
     """Return raw NudeNet detections for one image."""
     try:
@@ -268,6 +271,12 @@ def detect_image(path: Path) -> list[dict[str, Any]]:
     except ModerationUnavailable:
         raise
     except Exception as exc:
+        if _EMPTY_NMS_ERROR in str(exc):
+            # NudeNet raises this from cv2.dnn.NMSBoxes when a frame has no
+            # candidate boxes at all. No boxes means nothing explicit, so
+            # treat the frame as clean instead of failing the whole clip.
+            logger.info("no detection boxes for %s; treating as clean", path)
+            return []
         raise ModerationUnavailable(f"nudity detection failed: {exc}") from exc
 
 
